@@ -24,8 +24,12 @@ en módulos JavaScript separados.
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Wallet Digital - Módulo 5</title>
+  <meta name="theme-color" content="#0b0f19">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="src/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="src/img/icon.svg">
   <link rel="stylesheet" href="src/css/styles.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="src/js/vendor/qrcode.min.js"></script>
 </head>
 <body>
 
@@ -89,5 +93,15 @@ en módulos JavaScript separados.
 </div>
 
 <script src="src/js/qr-dinamico.js"></script>
+<script>
+  // Service worker: permite abrir la wallet sin conexión (requiere https o localhost)
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch((err) => {
+        console.error('No se pudo registrar el service worker:', err);
+      });
+    });
+  }
+</script>
 </body>
 </html>
