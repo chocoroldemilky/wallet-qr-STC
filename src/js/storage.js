@@ -6,6 +6,7 @@ RESPONSABILIDADES:
 - Guardar y recuperar boletos cifrados con AES-GCM (IndexedDB con Dexie).
 - Generar y guardar la clave AES local.
 - Gestionar errores de lectura, escritura y descifrado (StorageError con codigo).
+- Pedir almacenamiento persistente para que el navegador no borre los boletos.
 
 CONSIDERACIONES DE SEGURIDAD:
 - Solo ticketId y status se guardan en claro; el resto del boleto va cifrado (incluye skSession y firma).
@@ -104,11 +105,26 @@ async function guard(fn, ticketId) {
 }
 
 // Para comprobar al iniciar la app que se puede usar IndexedDB.
+// Tambien pide almacenamiento persistente sin esperar la respuesta (Firefox puede preguntar al usuario).
 export function openStorage(database = db) {
   return guard(async () => {
     await database.open();
+    requestPersistence();
     return true;
   });
+}
+
+// ---------- Almacenamiento persistente ----------
+// Pide al navegador no borrar IndexedDB (clave y boletos) cuando le falte espacio.
+// Regresa false si no lo permite o no lo soporta; no es un error.
+export async function requestPersistence(storage = globalThis.navigator?.storage) {
+  try {
+    if (typeof storage?.persist !== "function") return false;
+    if (await storage.persisted?.()) return true;
+    return (await storage.persist()) === true;
+  } catch {
+    return false;
+  }
 }
 
 // ---------- Clave AES local ----------
