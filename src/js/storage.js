@@ -7,6 +7,7 @@ RESPONSABILIDADES:
 - Generar y guardar la clave AES local.
 - Gestionar errores de lectura, escritura y descifrado (StorageError con codigo).
 - Pedir almacenamiento persistente para que el navegador no borre los boletos.
+- Borrar la wallet al cerrar sesion.
 
 CONSIDERACIONES DE SEGURIDAD:
 - Solo ticketId y status se guardan en claro; el resto del boleto va cifrado (incluye skSession y firma).
@@ -301,4 +302,20 @@ export function deleteTicket(ticketId, { database = db } = {}) {
       return existed;
     });
   }, ticketId);
+}
+
+// ---------- Cerrar sesion ----------
+// Borra los boletos y la clave AES local (todo o nada); la clave publica del emisor se conserva.
+// Regresa cuantos boletos se borraron.
+export function clearWallet({ database = db } = {}) {
+  return guard(async () => {
+    const count = await database.transaction("rw", database.tickets, database.keys, async () => {
+      const n = await database.tickets.count();
+      await database.tickets.clear();
+      await database.keys.delete(STORAGE_KEY_ID);
+      return n;
+    });
+    keyCache.delete(database); // la siguiente sesion genera una clave nueva
+    return count;
+  });
 }
