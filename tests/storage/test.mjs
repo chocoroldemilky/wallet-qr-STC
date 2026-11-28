@@ -272,6 +272,91 @@ const contractTicket = {
   });
 }
 
+// ---------- Almacenamiento persistente ----------
+{
+  const G = "Persistente";
+  const fake = (persisted, persist) => ({ persisted: async () => persisted, persist });
+  await test(G, "sin navigator.storage (Node) -> false", async () => (await S.requestPersistence()) === false);
+  await test(G, "ya era persistente -> true sin volver a pedir", async () => {
+    let asked = false;
+    const ok = await S.requestPersistence(fake(true, async () => { asked = true; return true; }));
+    return ok === true && !asked;
+  });
+  await test(G, "el navegador lo concede -> true", async () =>
+    (await S.requestPersistence(fake(false, async () => true))) === true);
+  await test(G, "el navegador lo niega -> false", async () =>
+    (await S.requestPersistence(fake(false, async () => false))) === false);
+  await test(G, "persist lanza error -> false, sin excepcion", async () =>
+    (await S.requestPersistence(fake(false, async () => { throw new Error("x"); }))) === false);
+  await test(G, "openStorage no espera la respuesta del navegador", async () => {
+    const real = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { configurable: true,
+      value: { storage: { persisted: async () => false, persist: () => new Promise(() => {}) } } });
+    try {
+      return (await S.openStorage(newDB())) === true;
+    } finally {
+      if (real) Object.defineProperty(globalThis, "navigator", real); else delete globalThis.navigator;
+    }
+  });
+}
+
+// ---------- Cerrar sesion ----------
+{
+  const G = "Sesion";
+  const database = newDB();
+  const o = { database };
+  const k1 = await S.getOrCreateStorageKey(database);
+  await S.saveTickets([mockTicket, contractTicket], o);
+  await database.keys.put({ id: S.ISSUER_KEY_ID, jwk: { kty: "EC" } });
+  const n = await S.clearWallet(o);
+  await test(G, "clearWallet regresa cuantos boletos borro", async () => n === 2);
+  await test(G, "no quedan boletos", async () => (await S.listTickets(o)).length === 0);
+  await test(G, "se borra la clave AES local", async () => (await database.keys.get(S.STORAGE_KEY_ID)) === undefined);
+  await test(G, "se conserva la clave publica del emisor", async () => (await database.keys.get(S.ISSUER_KEY_ID)) !== undefined);
+  await test(G, "la siguiente sesion usa una clave nueva y puede guardar", async () => {
+    const k2 = await S.getOrCreateStorageKey(database);
+    await S.saveTicket(mockTicket, o);
+    return k2 !== k1 && (await S.getTicket("BOL-001", o)).skSession === mockTicket.skSession;
+  });
+  await test(G, "wallet vacia -> 0", async () => (await S.clearWallet({ database: newDB() })) === 0);
+}
+
+// ---------- Clave publica del emisor ----------
+{
+  const G = "Emisor";
+  const database = newDB();
+  const o = { database };
+  const { publicKey, privateKey } = await C.generateECDSAKeyPair();
+  const pub = await C.exportPublicKeyJwk(publicKey);
+  await test(G, "sin clave guardada -> null", async () => (await S.getIssuerKey(o)) === null);
+  await test(G, "guarda la clave publica y la regresa igual", async () => {
+    await S.saveIssuerKey(pub, o);
+    const got = await S.getIssuerKey(o);
+    return got.kty === "EC" && got.crv === "P-256" && got.x === pub.x && got.y === pub.y;
+  });
+  await test(G, "la clave leida verifica una firma real", async () => {
+    const sig = await C.signTicket({ ticketId: "BOL-001" }, privateKey);
+    return C.verifyTicket({ ticketId: "BOL-001" }, sig, await C.importPublicKeyJwk(await S.getIssuerKey(o)));
+  });
+  await test(G, "solo guarda kty, crv, x, y", async () => {
+    await S.saveIssuerKey({ ...pub, ext: true, key_ops: ["verify"] }, o);
+    return Object.keys(await S.getIssuerKey(o)).sort().join() === "crv,kty,x,y";
+  });
+  const bad = [
+    ["clave privada (con d)", { ...pub, d: "abc" }],
+    ["clave RSA", { kty: "RSA", n: "x", e: "AQAB" }],
+    ["otra curva", { ...pub, crv: "P-384" }],
+    ["null", null],
+  ];
+  for (const [name, jwk] of bad) {
+    await test(G, `${name} -> INVALID_INPUT`, async () => (await codeOf(() => S.saveIssuerKey(jwk, o))) === E.INVALID_INPUT);
+  }
+  await test(G, "clave guardada danada -> CORRUPTED", async () => {
+    await database.keys.put({ id: S.ISSUER_KEY_ID, jwk: { kty: "EC" } });
+    return (await codeOf(() => S.getIssuerKey(o))) === E.CORRUPTED;
+  });
+}
+
 // ---------- Resultados ----------
 let fails = 0;
 for (const r of results) {

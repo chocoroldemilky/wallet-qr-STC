@@ -28,6 +28,8 @@
     <button id="leer">Leer BOL-001 (descifrado)</button>
     <button id="crudo">Ver registro crudo en IndexedDB</button>
     <button id="alterar">Alterar BOL-001 y leer</button>
+    <button id="persistencia">Ver almacenamiento persistente</button>
+    <button id="cerrar">Cerrar sesión (clearWallet)</button>
     <button id="borrar">Borrar base de prueba</button>
   </div>
   <div id="log"></div>
@@ -77,6 +79,17 @@
       log("Se cambió 1 carácter del ciphertext de BOL-001. Al leer: " + await codeOf(() => S.getTicket("BOL-001", o())));
       await S.saveTicket(mock, o());
       log("BOL-001 restaurado.");
+    }
+    async function persistencia() {
+      const s = navigator.storage;
+      if (!s?.persist) return log("Este navegador no permite pedir almacenamiento persistente.");
+      log(`Antes: persistente = ${await s.persisted()}`);
+      log(`requestPersistence() → ${await S.requestPersistence()}`);
+      const { usage, quota } = await s.estimate();
+      log(`Espacio usado: ${(usage / 1024).toFixed(1)} KB de ${(quota / 1048576).toFixed(0)} MB disponibles.`);
+    }
+    async function cerrar() {
+      log(`clearWallet() borró ${await S.clearWallet(o())} boletos y la clave AES. Lista: ${JSON.stringify(await S.listTickets(o()))}`);
     }
     // borra solo las bases de prueba
     async function borrar() {
@@ -134,12 +147,29 @@
       check((await S.getTicket("BOL-002", o())) === null, "BOL-002 ya no existe");
       check((await codeOf(() => S.saveTicket({ seat: "x" }, o()))) === "INVALID_INPUT", "boleto sin ticketId → INVALID_INPUT");
 
+      // almacenamiento persistente: el resultado depende del navegador, solo se revisa que no falle
+      const persist = await S.requestPersistence();
+      check(typeof persist === "boolean", `requestPersistence responde sin error (persistente: ${persist})`);
+
+      // clave publica del emisor
+      const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+      const pub = await crypto.subtle.exportKey("jwk", par.publicKey);
+      const priv = await crypto.subtle.exportKey("jwk", par.privateKey);
+      check(await S.saveIssuerKey(pub, o()), "saveIssuerKey guarda la clave pública");
+      check((await S.getIssuerKey(o())).x === pub.x, "getIssuerKey la regresa");
+      check((await codeOf(() => S.saveIssuerKey(priv, o()))) === "INVALID_INPUT", "clave privada del emisor → INVALID_INPUT");
+
+      // cerrar sesion
+      check((await S.clearWallet(o())) === 1, "clearWallet borra el boleto que quedaba");
+      check((await S.listTickets(o())).length === 0 && !(await database.keys.get(S.STORAGE_KEY_ID)), "sin boletos ni clave AES");
+      check((await S.getIssuerKey(o())) !== null, "la clave del emisor se conserva");
+
       log(`\n${pass}/${pass + fail} pruebas correctas`, fail ? "fallo" : "ok");
       log(`Puedes revisar la base en DevTools (F12) → Application/Almacenamiento → IndexedDB → ${database.name}.`);
     }
 
     const run = (fn) => async () => { try { await fn(); } catch (e) { log(`Error: ${e.code ?? e.name} — ${e.message}`, "fallo"); } };
-    for (const [id, fn] of Object.entries({ todo, guardar, listar, leer, crudo, alterar, borrar })) {
+    for (const [id, fn] of Object.entries({ todo, guardar, listar, leer, crudo, alterar, persistencia, cerrar, borrar })) {
       document.getElementById(id).addEventListener("click", run(fn));
     }
     // navegador.html?auto corre la prueba al abrir
