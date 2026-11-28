@@ -8,6 +8,7 @@ RESPONSABILIDADES:
 - Gestionar errores de lectura, escritura y descifrado (StorageError con codigo).
 - Pedir almacenamiento persistente para que el navegador no borre los boletos.
 - Borrar la wallet al cerrar sesion.
+- Guardar la clave publica del emisor para verificar las firmas.
 
 CONSIDERACIONES DE SEGURIDAD:
 - Solo ticketId y status se guardan en claro; el resto del boleto va cifrado (incluye skSession y firma).
@@ -171,6 +172,41 @@ async function loadOrCreateKey(database) {
   }
 }
 
+// ---------- Clave publica del emisor ----------
+// Mismo id y formato que usa wallet.js: { id, jwk, createdAt }.
+export const ISSUER_KEY_ID = "issuer-public-key";
+
+// Solo acepta una clave publica ECDSA P-256 (sin "d", que es la parte privada).
+function assertIssuerJwk(jwk) {
+  const valid = jwk && typeof jwk === "object" && !Array.isArray(jwk) &&
+    jwk.kty === "EC" && jwk.crv === "P-256" &&
+    typeof jwk.x === "string" && typeof jwk.y === "string" && !("d" in jwk);
+  if (!valid) throw invalid("La clave del emisor debe ser una clave publica ECDSA P-256 en formato JWK");
+}
+
+// Guarda o reemplaza la clave publica del emisor.
+export function saveIssuerKey(jwk, { database = db } = {}) {
+  return guard(async () => {
+    assertIssuerJwk(jwk);
+    const { kty, crv, x, y } = jwk;
+    await database.keys.put({ id: ISSUER_KEY_ID, jwk: { kty, crv, x, y }, createdAt: Date.now() });
+    return true;
+  });
+}
+
+// Regresa el JWK guardado o null si no hay.
+export function getIssuerKey({ database = db } = {}) {
+  return guard(async () => {
+    const entry = await database.keys.get(ISSUER_KEY_ID);
+    if (!entry) return null;
+    try {
+      assertIssuerJwk(entry.jwk);
+    } catch {
+      throw new StorageError(STORAGE_ERR.CORRUPTED, "La clave del emisor guardada no es valida");
+    }
+    return entry.jwk;
+  });
+}
 // ---------- Boletos ----------
 // Se guarda el objeto tal como llega; solo se exige ticketId. Sin status se usa ACTIVO.
 
