@@ -24,7 +24,7 @@ en módulos JavaScript separados.
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Wallet Digital - Módulo 5</title>
-  <meta name="theme-color" content="#0b0f19">
+  <meta name="theme-color" content="#000000">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="src/img/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="src/img/icon.svg">
@@ -39,7 +39,10 @@ en módulos JavaScript separados.
   <div class="view-content">
     <!-- PANTALLA 1: LOGIN -->
     <div id="view-login">
-      <div class="login-icon">🎟️</div>
+      <div class="login-icon">
+        <!-- Icono "ticket" de Lucide (lucide.dev) -->
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg>
+      </div>
       <h2>Iniciar Sesión</h2>
       <p class="subtitle">Acceso seguro a tus entradas</p>
       
@@ -58,12 +61,24 @@ en módulos JavaScript separados.
     <div id="view-list" style="display: none;">
       <h2 class="section-title">Mis Boletos Activos</h2>
       <div class="ticket-item">
-        <h3>Concierto de prueba</h3>
-        <p>🆔 TicketID: BOL-001</p>
-        <p>👤 Titular: Usuario de prueba</p>
-        <p>📅 Fecha: 10/11/2026</p>
-        <p>💺 Asiento: A12</p>
-        <button class="btn-primary btn-ticket" onclick="switchView('view-detail'); initQR();">Mostrar QR Dinámico</button>
+        <!-- Iconos de Lucide (lucide.dev): hash, user, calendar, armchair -->
+        <div class="ticket-head">
+          <h3>Concierto de prueba</h3>
+          <p><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg> Fecha: <strong>10/11/2026</strong></p>
+        </div>
+
+        <div class="ticket-body">
+          <p><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg> TicketID: <strong>BOL-001</strong></p>
+          <p><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3"/><path d="M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z"/><path d="M5 18v2"/><path d="M19 18v2"/></svg> Asiento: <strong>A12</strong></p>
+          <p class="span-2"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Titular: <strong>Usuario de prueba</strong></p>
+        </div>
+
+        <!-- Línea de corte entre el boleto y el talón -->
+        <div class="ticket-cut"></div>
+
+        <div class="ticket-stub">
+          <button class="btn-primary btn-ticket" onclick="switchView('view-detail'); initQR();">Mostrar QR Dinámico</button>
+        </div>
       </div>
     </div>
 
@@ -72,20 +87,29 @@ en módulos JavaScript separados.
       <button class="btn-back" onclick="switchView('view-list')">← Volver</button>
       <div class="clear-fix"></div>
 
-      <span class="badge">✓ Boleto Verificado</span>
-      <h2 class="ticket-title">Concierto de prueba</h2>
-      <p class="ticket-info">TicketID: BOL-001</p>
-      <p class="ticket-info">Titular: Usuario de prueba</p>
-      <p class="ticket-info">Fecha: 10/11/2026 • Asiento: A12</p>
+      <!-- Boleto completo: datos arriba, línea de corte y talón con el QR -->
+      <div class="ticket-pass">
+        <div class="ticket-head">
+          <span class="badge"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Boleto Verificado</span>
+          <h2 class="ticket-title">Concierto de prueba</h2>
+          <p class="ticket-info">TicketID: BOL-001</p>
+          <p class="ticket-info">Titular: Usuario de prueba</p>
+          <p class="ticket-info">Fecha: 10/11/2026 • Asiento: A12</p>
+        </div>
 
-      <div class="qr-card">
-        <div id="qrcode"></div>
-      </div>
+        <div class="ticket-cut"></div>
 
-      <div class="timer-container">
-        <p>El QR se actualiza en: <strong id="timer-sec">15</strong>s</p>
-        <div class="progress-bar">
-          <div class="progress-fill" id="progress-fill"></div>
+        <div class="ticket-stub">
+          <div class="qr-card">
+            <div id="qrcode"></div>
+          </div>
+
+          <div class="timer-container">
+            <p>El QR se actualiza en: <strong id="timer-sec">15</strong>s</p>
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

@@ -12,7 +12,7 @@ Al cambiar archivos de la app, subir CACHE_VERSION para que los clientes
 descarguen la versión nueva y se borre la caché anterior.
 */
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v14';
 const CACHE_NAME = `wallet-qr-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -21,6 +21,7 @@ const APP_SHELL = [
   './manifest.json',
   './src/css/styles.css',
   './src/img/icon.svg',
+  './src/fonts/manrope.woff2',
   './src/js/vendor/qrcode.min.js',
   './src/js/app.js',
   './src/js/wallet.js',
