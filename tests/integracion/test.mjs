@@ -5,6 +5,7 @@ import * as S from "../../src/js/storage.js";
 import * as C from "../../src/js/cripto.js";
 import * as W from "../../src/js/wallet.js";
 import * as Q from "../../src/js/qr-dinamico.js";
+import * as D from "../../src/js/demo-consola.js";
 import { DEMO_TICKETS, DEMO_TAMPERED_TICKETS, issueDemoTickets } from "../../src/js/emisor-prueba.js";
 
 const results = [];
@@ -107,6 +108,41 @@ const ids = (list) => list.map((t) => t.ticketId).sort().join();
     const v = W.describeTicket({ ticketId: "X", evento: "Ev", fecha: "D", asiento: "A12", titular: "U" });
     return v.name === "Ev" && v.date === "D" && v.seat === "A12";
   });
+}
+
+// ---------- Demostracion en consola: falsificar y restaurar ----------
+{
+  const G = "Consola";
+  const o = { database: newDB() };
+  await W.initWallet(o);
+  const before = await S.getTicket("BOL-001", o);
+
+  await D.falsificar("BOL-001", undefined, o);
+  const forged = await S.getTicket("BOL-001", o);
+  const forgedResult = await W.loadTicket("BOL-001", o);
+  await test(G, "falsificar cambia el asiento y conserva firma y SK_session", async () =>
+    forged.seat === "VIP - Fila 1, Asiento 1" && forged.signatureECDSA === before.signatureECDSA &&
+    forged.skSession === before.skSession);
+  await test(G, "boleto falsificado -> INVALIDO y sin QR", async () =>
+    forgedResult.state === T.INVALID && !("ticket" in forgedResult));
+  await test(G, "el boleto falsificado sigue cifrado en IndexedDB", async () =>
+    !JSON.stringify(await o.database.tickets.get("BOL-001")).includes("VIP"));
+  await test(G, "BOL-002 no se ve afectado", async () =>
+    (await W.loadTicket("BOL-002", o)).state === T.VALID);
+
+  await D.restaurar("BOL-001", o);
+  await test(G, "restaurar -> VALIDO otra vez con la misma SK_session", async () => {
+    const r = await W.loadTicket("BOL-001", o);
+    return r.state === T.VALID && r.ticket.seat === "A12" && r.ticket.skSession === before.skSession;
+  });
+  await test(G, "restaurar el demo alterado BOL-003 -> VALIDO", async () => {
+    await D.restaurar("BOL-003", o);
+    return (await W.loadTicket("BOL-003", o)).state === T.VALID;
+  });
+  await test(G, "no permite cambiar la firma", async () =>
+    D.falsificar("BOL-001", { signatureECDSA: "x" }, o).then(() => false, () => true));
+  await test(G, "boleto inexistente -> error claro", async () =>
+    D.falsificar("NO-EXISTE", undefined, o).then(() => false, (e) => e.message.includes("no existe")));
 }
 
 // ---------- AES-GCM en IndexedDB ----------

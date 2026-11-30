@@ -12,7 +12,7 @@ Al cambiar archivos de la app, subir CACHE_VERSION para que los clientes
 descarguen la versión nueva y se borre la caché anterior.
 */
 
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v4';
 const CACHE_NAME = `wallet-qr-${CACHE_VERSION}`;
 
 // Todos los archivos que necesita la wallet para abrir sin conexión,
@@ -29,6 +29,7 @@ const APP_SHELL = [
   './src/js/cripto.js',
   './src/js/qr-dinamico.js',
   './src/js/emisor-prueba.js',
+  './src/js/demo-consola.js',
   './src/js/vendor/dexie.mjs',
   './src/js/vendor/qrcode.min.js',
 ];

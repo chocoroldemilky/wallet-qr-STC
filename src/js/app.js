@@ -15,6 +15,7 @@ wallet.js y qr-dinamico.js (que usan cripto.js y storage.js).
 
 import { TICKET_STATE, TICKET_STATUS, initWallet, loadTicket, loadTicketList } from "./wallet.js";
 import { initQR, stopQR } from "./qr-dinamico.js";
+import "./demo-consola.js"; // DEMOSTRACION: falsificar()/restaurar() en la consola (F12)
 
 const VIEWS = ["view-login", "view-list", "view-detail"];
 const $ = (id) => document.getElementById(id);
