@@ -5,7 +5,7 @@ import * as S from "../../src/js/storage.js";
 import * as C from "../../src/js/cripto.js";
 import * as W from "../../src/js/wallet.js";
 import * as Q from "../../src/js/qr-dinamico.js";
-import { DEMO_TICKETS, issueDemoTickets } from "../../src/js/emisor-prueba.js";
+import { DEMO_TICKETS, DEMO_TAMPERED_TICKETS, issueDemoTickets } from "../../src/js/emisor-prueba.js";
 
 const results = [];
 async function test(group, name, fn) {
@@ -34,7 +34,7 @@ const ids = (list) => list.map((t) => t.ticketId).sort().join();
   await W.initWallet(o);
 
   await test(G, "wallet vacia: guarda cifrados los boletos del emisor de prueba", async () =>
-    ids(await S.listTickets(o)) === ids(DEMO_TICKETS));
+    ids(await S.listTickets(o)) === ids([...DEMO_TICKETS, ...DEMO_TAMPERED_TICKETS.map((t) => t.original)]));
   await test(G, "guarda la clave publica del emisor, sin parte privada", async () => {
     const { jwk } = await database.keys.get(W.ISSUER_KEY_ID);
     return jwk.kty === "EC" && jwk.crv === "P-256" && !("d" in jwk);
@@ -77,6 +77,24 @@ const ids = (list) => list.map((t) => t.ticketId).sort().join();
     typeof detail.ticket.skSession === "string" && detail.view.name === "Concierto de prueba");
   await test(G, "boleto inexistente -> NO_DISPONIBLE", async () =>
     (await W.loadTicket("NO-EXISTE", o)).state === T.UNAVAILABLE);
+
+  // Demostracion: BOL-003 se firmo con el asiento B07 y despues se cambio, conservando la firma
+  const tampered = await W.loadTicket("BOL-003", o);
+  await test(G, "demo alterado: la lista muestra el asiento modificado", async () =>
+    list.find((x) => x.ticketId === "BOL-003").seat === "VIP - Fila 1, Asiento 1");
+  await test(G, "demo alterado: firma original con asiento cambiado -> INVALIDO", async () =>
+    tampered.state === T.INVALID && tampered.reason === "La firma ECDSA no corresponde a los datos del boleto");
+  await test(G, "demo alterado: no entrega la SK_session, no hay QR", async () => !("ticket" in tampered));
+  await test(G, "demo alterado: con el asiento original la misma firma si verifica", async () => {
+    const { tickets, publicKeyJwk } = await issueDemoTickets();
+    const t = tickets.find((x) => x.ticketId === "BOL-003");
+    const key = await C.importPublicKeyJwk(publicKeyJwk);
+    const original = { ...W.signedData(t), seat: "B07" };
+    return (await C.verifyTicket(W.signedData(t), t.signatureECDSA, key)) === false &&
+      (await C.verifyTicket(original, t.signatureECDSA, key)) === true;
+  });
+  await test(G, "demo alterado: los boletos validos siguen verificando", async () =>
+    (await Promise.all(DEMO_TICKETS.map((t) => W.loadTicket(t.ticketId, o)))).every((r) => r.state === T.VALID));
   await test(G, "describeTicket: formato del contrato del Modulo 4 (event, date, seat, titular)", async () => {
     const v = W.describeTicket({ ticketId: "X", event: "Ev", date: "D", seat: "A12", titular: "U", status: "ACTIVO" });
     return v.name === "Ev" && v.date === "D" && v.seat === "A12" && v.holder === "U";

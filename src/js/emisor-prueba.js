@@ -27,14 +27,33 @@ export const DEMO_TICKETS = [
   },
 ];
 
+// DEMOSTRACION de boleto alterado: el emisor firma `original` y, ya firmado, se le aplica
+// `alteration` conservando la firma original (simula a alguien que edita el asiento despues de recibirlo).
+// La wallet debe detectarlo con la verificacion ECDSA, marcarlo como INVALIDO y no generar su QR.
+export const DEMO_TAMPERED_TICKETS = [
+  {
+    original: {
+      ticketId: "BOL-003", event: "Boleto alterado (demostración)", date: "20/11/2026",
+      seat: "B07", titular: "Usuario de prueba",
+    },
+    alteration: { seat: "VIP - Fila 1, Asiento 1" },
+  },
+];
+
 // Regresa los boletos firmados y la clave publica del emisor.
-export async function issueDemoTickets(data = DEMO_TICKETS) {
+// Los boletos de `tampered` se firman con sus datos originales y despues se alteran.
+export async function issueDemoTickets(data = DEMO_TICKETS, tampered = DEMO_TAMPERED_TICKETS) {
   const { privateKey, publicKey } = await generateECDSAKeyPair();
-  const tickets = await Promise.all(data.map(async (ticket) => ({
+  const sign = async (ticket) => ({
     ...ticket,
     status: "ACTIVO",
     skSession: toB64u(crypto.getRandomValues(new Uint8Array(32))),
     signatureECDSA: await signTicket(ticket, privateKey),
+  });
+  const valid = await Promise.all(data.map(sign));
+  const altered = await Promise.all(tampered.map(async ({ original, alteration }) => ({
+    ...(await sign(original)),
+    ...alteration, // cambia datos firmados; signatureECDSA sigue siendo la del original
   })));
-  return { tickets, publicKeyJwk: await exportPublicKeyJwk(publicKey) };
+  return { tickets: [...valid, ...altered], publicKeyJwk: await exportPublicKeyJwk(publicKey) };
 }
