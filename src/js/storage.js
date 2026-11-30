@@ -6,6 +6,9 @@ RESPONSABILIDADES:
 - Guardar y recuperar boletos cifrados con AES-GCM (IndexedDB con Dexie).
 - Generar y guardar la clave AES local.
 - Gestionar errores de lectura, escritura y descifrado (StorageError con codigo).
+- Pedir almacenamiento persistente para que el navegador no borre los boletos.
+- Borrar la wallet al cerrar sesion.
+- Guardar la clave publica del emisor para verificar las firmas.
 
 CONSIDERACIONES DE SEGURIDAD:
 - Solo ticketId y status se guardan en claro; el resto del boleto va cifrado (incluye skSession y firma).
@@ -104,11 +107,26 @@ async function guard(fn, ticketId) {
 }
 
 // Para comprobar al iniciar la app que se puede usar IndexedDB.
+// Tambien pide almacenamiento persistente sin esperar la respuesta (Firefox puede preguntar al usuario).
 export function openStorage(database = db) {
   return guard(async () => {
     await database.open();
+    requestPersistence();
     return true;
   });
+}
+
+// ---------- Almacenamiento persistente ----------
+// Pide al navegador no borrar IndexedDB (clave y boletos) cuando le falte espacio.
+// Regresa false si no lo permite o no lo soporta; no es un error.
+export async function requestPersistence(storage = globalThis.navigator?.storage) {
+  try {
+    if (typeof storage?.persist !== "function") return false;
+    if (await storage.persisted?.()) return true;
+    return (await storage.persist()) === true;
+  } catch {
+    return false;
+  }
 }
 
 // ---------- Clave AES local ----------
@@ -154,6 +172,41 @@ async function loadOrCreateKey(database) {
   }
 }
 
+// ---------- Clave publica del emisor ----------
+// Mismo id y formato que usa wallet.js: { id, jwk, createdAt }.
+export const ISSUER_KEY_ID = "issuer-public-key";
+
+// Solo acepta una clave publica ECDSA P-256 (sin "d", que es la parte privada).
+function assertIssuerJwk(jwk) {
+  const valid = jwk && typeof jwk === "object" && !Array.isArray(jwk) &&
+    jwk.kty === "EC" && jwk.crv === "P-256" &&
+    typeof jwk.x === "string" && typeof jwk.y === "string" && !("d" in jwk);
+  if (!valid) throw invalid("La clave del emisor debe ser una clave publica ECDSA P-256 en formato JWK");
+}
+
+// Guarda o reemplaza la clave publica del emisor.
+export function saveIssuerKey(jwk, { database = db } = {}) {
+  return guard(async () => {
+    assertIssuerJwk(jwk);
+    const { kty, crv, x, y } = jwk;
+    await database.keys.put({ id: ISSUER_KEY_ID, jwk: { kty, crv, x, y }, createdAt: Date.now() });
+    return true;
+  });
+}
+
+// Regresa el JWK guardado o null si no hay.
+export function getIssuerKey({ database = db } = {}) {
+  return guard(async () => {
+    const entry = await database.keys.get(ISSUER_KEY_ID);
+    if (!entry) return null;
+    try {
+      assertIssuerJwk(entry.jwk);
+    } catch {
+      throw new StorageError(STORAGE_ERR.CORRUPTED, "La clave del emisor guardada no es valida");
+    }
+    return entry.jwk;
+  });
+}
 // ---------- Boletos ----------
 // Se guarda el objeto tal como llega; solo se exige ticketId. Sin status se usa ACTIVO.
 
@@ -285,4 +338,20 @@ export function deleteTicket(ticketId, { database = db } = {}) {
       return existed;
     });
   }, ticketId);
+}
+
+// ---------- Cerrar sesion ----------
+// Borra los boletos y la clave AES local (todo o nada); la clave publica del emisor se conserva.
+// Regresa cuantos boletos se borraron.
+export function clearWallet({ database = db } = {}) {
+  return guard(async () => {
+    const count = await database.transaction("rw", database.tickets, database.keys, async () => {
+      const n = await database.tickets.count();
+      await database.tickets.clear();
+      await database.keys.delete(STORAGE_KEY_ID);
+      return n;
+    });
+    keyCache.delete(database); // la siguiente sesion genera una clave nueva
+    return count;
+  });
 }
