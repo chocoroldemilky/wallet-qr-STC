@@ -1,4 +1,4 @@
-# Demostración: boleto falsificado y verificación ECDSA
+﻿# Demostración: boleto falsificado y verificación ECDSA
 
 Muestra que si se modifica un dato firmado del boleto (por ejemplo, el asiento) y se conserva
 su firma original, la verificación ECDSA falla y la wallet **no genera el QR**.
@@ -7,7 +7,7 @@ su firma original, la verificación ECDSA falla y la wallet **no genera el QR**.
 
 ## 1. Qué se modificó
 
-### Integración de ramas (rama local `prueba-integracion`, igual a `integrar-front` local)
+### Integración de ramas (rama local `demo-falsificacion`)
 Se partió de `origin/integrar-front` y se fusionaron `origin/back`, `origin/front` y `origin/apiRest`.
 
 | Conflicto | Cómo se resolvió |
@@ -33,7 +33,7 @@ Nada de esto se ha subido a GitHub.
 ## 2. Requisitos
 - Node.js (probado con v24).
 - Chrome o Edge.
-- La carpeta del proyecto en la rama con estos cambios (`prueba-integracion`).
+- La carpeta del proyecto en la rama con estos cambios (`demo-falsificacion`).
 
 ## 3. Instalar y correr las pruebas
 En la terminal, dentro de la carpeta del proyecto:
