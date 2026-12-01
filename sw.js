@@ -12,7 +12,7 @@ Al cambiar archivos de la app, subir CACHE_VERSION para que los clientes
 descarguen la versión nueva y se borre la caché anterior.
 */
 
-const CACHE_VERSION = 'v14';
+const CACHE_VERSION = 'v16';
 const CACHE_NAME = `wallet-qr-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -24,6 +24,10 @@ const APP_SHELL = [
   './src/fonts/manrope.woff2',
   './src/js/vendor/qrcode.min.js',
   './src/js/app.js',
+  './src/js/config.js',
+  './src/js/auth.js',
+  './src/js/auth-simulado.js',
+  './src/js/login.js',
   './src/js/wallet.js',
   './src/js/qr-dinamico.js',
   './src/js/storage.js',
@@ -55,6 +59,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  // Nunca guardar en caché respuestas autenticadas (p. ej. /auth/me)
+  if (request.headers.has('Authorization')) return;
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
