@@ -149,6 +149,29 @@ El desarrollo deberá considerar las siguientes medidas:
 - Considerar los riesgos de capturas, copias, reutilización y exposición de códigos QR.
 - No presentar la validación offline de una firma como garantía de que el boleto no ha sido utilizado previamente.
 
+## Ejecución local
+
+La aplicación usa módulos ES (`<script type="module">`) e IndexedDB, por lo que debe abrirse desde un servidor local y no con doble clic sobre `index.html`:
+
+```bash
+python -m http.server 5500
+```
+
+Después, abrir `http://127.0.0.1:5500/`. Todas las librerías (`qrcode.js`, Dexie) y la fuente están en el repositorio, así que la wallet no depende de un CDN y el service worker (`sw.js`) permite volver a abrirla sin conexión.
+
+**Inicio de sesión (Módulo 1):** mientras `AUTH_SIMULADO = true` en `src/js/config.js`, `src/js/auth-simulado.js` responde dentro del navegador con el contrato del Módulo 1. Usuario de prueba: `demo@wallet.local` / `demo1234`. Para usar el servidor real, configurar `AUTH_BASE_URL` y cambiar `AUTH_SIMULADO` a `false`.
+
+Mientras el Módulo 4 no esté integrado, `src/js/emisor-prueba.js` firma con ECDSA los boletos de demostración (BOL-001, BOL-002 y el boleto alterado BOL-003) y genera su SK_session. Los boletos se guardan cifrados con AES-GCM en IndexedDB (`walletDB`); la wallet solo conserva la clave pública del emisor. Al cerrar sesión se borran los boletos y la clave AES local, y al volver a entrar la wallet se llena de nuevo. La demostración de boletos falsificados desde la consola se describe en [docs/demo-falsificacion.md](docs/demo-falsificacion.md).
+
+Pruebas automatizadas (Node.js 20 o superior; `cripto.js` usa la Web Crypto API global):
+
+```bash
+npm install --ignore-scripts
+npm test
+```
+
+El detalle de la integración de ramas está en [docs/integracion.md](docs/integracion.md).
+
 ## Estado del proyecto
 
 **Estado:** Prototipo en desarrollo.
