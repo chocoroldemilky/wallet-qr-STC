@@ -6,7 +6,7 @@ RESPONSABILIDADES:
 - Enviar el formulario de login y mostrar los errores 401 / 422 / 429.
 - Bloquear el botón el tiempo que indique Retry-After.
 - Restaurar la sesión al abrir la app si hay refresh_token.
-- Cerrar sesión y regresar al login cuando la sesión termine.
+- Cerrar sesión (borrando la wallet local) y regresar al login cuando la sesión termine.
 
 DEPENDENCIAS:
 auth.js y app.js (cambio de vistas: "Mis boletos" con los boletos de la wallet y el login).
@@ -20,7 +20,7 @@ import {
   onCambioSesion,
   MODO_SIMULADO,
 } from './auth.js';
-import { showList, showLogin } from './app.js';
+import { enterWallet, exitWallet, showLogin } from './app.js';
 
 const form = document.getElementById('login-form');
 const inputEmail = document.getElementById('login-email');
@@ -94,7 +94,7 @@ function bloquearPor(segundos) {
 async function entrarAWallet() {
   form.reset();
   mostrarError('');
-  showList(); // carga y descifra los boletos de la wallet (app.js)
+  enterWallet(); // llena la wallet si se vació y muestra los boletos descifrados (app.js)
 
   lblUsuario.textContent = '';
   try {
@@ -146,6 +146,13 @@ form.addEventListener('submit', async (e) => {
 
 btnLogout.addEventListener('click', async () => {
   btnLogout.disabled = true;
+  // Borra los boletos y la clave AES local (storage.js) antes de cerrar la sesión en M1.
+  // Si la sesión sólo expira (onCambioSesion) la wallet se conserva para poder usarla sin conexión.
+  try {
+    await exitWallet();
+  } catch (err) {
+    console.warn('No se pudo borrar la wallet local:', err?.code ?? err?.name);
+  }
   await logout();
   btnLogout.disabled = false;
 });

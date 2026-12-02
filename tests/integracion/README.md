@@ -19,6 +19,14 @@ Recorren el flujo que usan las pantallas, sin interfaz:
 - Verificación de la firma ECDSA: boletos válidos, alterados, de otro emisor o sin firma.
 - QR dinámico (`qr-dinamico.js` + `cripto.js`): formato, cambio cada 15 s y verificación HMAC con la SK_session.
 
+## Sesión con el Módulo 1 (`sesion.mjs`)
+Une la autenticación de la rama `front` (`auth.js` con `auth-simulado.js`) con la wallet:
+- Login con el usuario de prueba, errores 401 / 422 y bloqueo 429 con Retry-After.
+- Tokens: access_token en memoria y refresh_token rotativo en sessionStorage (simulado en Node).
+- El usuario de M1 coincide con el titular de los boletos de prueba.
+- Cerrar sesión borra boletos, clave AES y clave del emisor de prueba (`closeWallet` → `clearWallet`);
+  al volver a iniciar sesión la wallet se llena con boletos que verifican con la clave nueva.
+
 ```bash
 npm install --ignore-scripts
 npm run test:integracion

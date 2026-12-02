@@ -19,7 +19,7 @@ DEPENDENCIAS:
 storage.js, cripto.js y emisor-prueba.js (solo mientras no este integrado el Modulo 4).
 */
 
-import { db, openStorage, saveTickets, listTickets, getTicket, StorageError } from "./storage.js";
+import { db, openStorage, saveTickets, listTickets, getTicket, clearWallet, StorageError } from "./storage.js";
 import { importPublicKeyJwk, verifyTicket } from "./cripto.js";
 import { issueDemoTickets } from "./emisor-prueba.js";
 
@@ -56,6 +56,17 @@ async function saveDemoTickets(database) {
     await database.keys.delete(ISSUER_KEY_ID).catch(() => {}); // permite reintentar en la siguiente carga
     throw err;
   }
+}
+
+// ---------- Cerrar sesion ----------
+// Borra los boletos y la clave AES local (clearWallet de storage.js) y regresa cuantos boletos borro.
+// Con el emisor de prueba tambien borra su clave publica: issueDemoTickets() crea un par de claves nuevo
+// cada vez, asi que la clave anterior no verificaria los boletos de la siguiente sesion e initWallet
+// no podria volver a guardarlos. Con el Modulo 4 integrado, usar demoIssuer: false (conserva la clave).
+export async function closeWallet({ demoIssuer = true, database = db } = {}) {
+  const count = await clearWallet({ database });
+  if (demoIssuer) await database.keys.delete(ISSUER_KEY_ID);
+  return count;
 }
 
 // ---------- Firma del emisor ----------

@@ -13,7 +13,7 @@ DEPENDENCIAS:
 wallet.js y qr-dinamico.js (que usan cripto.js y storage.js).
 */
 
-import { TICKET_STATE, TICKET_STATUS, initWallet, loadTicket, loadTicketList } from "./wallet.js";
+import { TICKET_STATE, TICKET_STATUS, closeWallet, initWallet, loadTicket, loadTicketList } from "./wallet.js";
 import { initQR, stopQR } from "./qr-dinamico.js";
 import "./demo-consola.js"; // DEMOSTRACION: falsificar()/restaurar() en la consola (F12)
 
@@ -21,8 +21,9 @@ const VIEWS = ["view-login", "view-list", "view-detail"];
 const $ = (id) => document.getElementById(id);
 
 // IndexedDB se abre (y se guardan los boletos de prueba si hace falta) mientras se muestra el login.
-const ready = initWallet();
-ready.catch((err) => console.error("No se pudo iniciar la wallet:", err?.code ?? err?.name));
+const logInitError = (err) => console.error("No se pudo iniciar la wallet:", err?.code ?? err?.name);
+let ready = initWallet();
+ready.catch(logInitError);
 
 // Cada cambio de vista invalida lo que la vista anterior seguia cargando.
 let navigation = 0;
@@ -153,8 +154,22 @@ async function showDetail(ticketId) {
 }
 
 // ---------- Sesion (login.js, Modulo 1) ----------
-// El formulario de login y el cierre de sesion los maneja login.js; app.js solo cambia de vista.
-export { showList };
+// El formulario de login y la sesion los maneja login.js; app.js maneja la wallet y las vistas.
+
+// Al iniciar sesion: si la wallet se vacio al cerrar la sesion anterior, se vuelve a llenar
+// (emisor de prueba mientras no este integrado el Modulo 4) y se muestra "Mis boletos".
+export function enterWallet() {
+  ready = ready.catch(() => {}).then(() => initWallet());
+  ready.catch(logInitError);
+  return showList();
+}
+
+// Al cerrar sesion: borra los boletos y la clave AES local (clearWallet de storage.js).
+export async function exitWallet() {
+  stopQR();
+  await ready.catch(() => {});
+  return closeWallet();
+}
 
 export function showLogin() {
   stopQR();
