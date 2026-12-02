@@ -157,16 +157,20 @@ La aplicación usa módulos ES (`<script type="module">`) e IndexedDB, por lo qu
 python -m http.server 5500
 ```
 
-Después, abrir `http://127.0.0.1:5500/`. La librería `qrcode.js` se carga desde cdnjs, así que la primera carga necesita conexión.
+Después, abrir `http://127.0.0.1:5500/`. Todas las librerías (`qrcode.js`, Dexie) y la fuente están en el repositorio, así que la wallet no depende de un CDN y el service worker (`sw.js`) permite volver a abrirla sin conexión.
 
-Mientras el Módulo 4 no esté integrado, `src/js/emisor-prueba.js` firma con ECDSA dos boletos de demostración y genera su SK_session la primera vez que se abre la wallet. Los boletos se guardan cifrados con AES-GCM en IndexedDB (`walletDB`); la wallet solo conserva la clave pública del emisor.
+**Inicio de sesión (Módulo 1):** mientras `AUTH_SIMULADO = true` en `src/js/config.js`, `src/js/auth-simulado.js` responde dentro del navegador con el contrato del Módulo 1. Usuario de prueba: `demo@wallet.local` / `demo1234`. Para usar el servidor real, configurar `AUTH_BASE_URL` y cambiar `AUTH_SIMULADO` a `false`.
 
-Pruebas automatizadas (requieren Node.js 18 o superior):
+Mientras el Módulo 4 no esté integrado, `src/js/emisor-prueba.js` firma con ECDSA los boletos de demostración (BOL-001, BOL-002 y el boleto alterado BOL-003) y genera su SK_session. Los boletos se guardan cifrados con AES-GCM en IndexedDB (`walletDB`); la wallet solo conserva la clave pública del emisor. Al cerrar sesión se borran los boletos y la clave AES local, y al volver a entrar la wallet se llena de nuevo. La demostración de boletos falsificados desde la consola se describe en [docs/demo-falsificacion.md](docs/demo-falsificacion.md).
+
+Pruebas automatizadas (Node.js 20 o superior; `cripto.js` usa la Web Crypto API global):
 
 ```bash
 npm install --ignore-scripts
 npm test
 ```
+
+El detalle de la integración de ramas está en [docs/integracion.md](docs/integracion.md).
 
 ## Estado del proyecto
 
