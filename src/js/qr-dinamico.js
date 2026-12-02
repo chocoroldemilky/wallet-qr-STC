@@ -20,8 +20,8 @@ import { QR_WINDOW_MS, currentWindow, fromB64u, generateQRPayload, importSession
 const WINDOW_SECONDS = QR_WINDOW_MS / 1000;
 
 let qrcodeInstance = null;
-let timerInterval = null;
-let active = null; // QR en pantalla: { ticketId, key, window }
+let frameId = null;  // ciclo de requestAnimationFrame del contador
+let active = null;   // QR en pantalla: { ticketId, key, window, seconds }
 
 // La SK_session viene dentro del boleto descifrado, en base64url (formato provisional, pendiente con los Modulos 4 y 6).
 export async function importQRKey(ticket) {
@@ -41,7 +41,7 @@ export function timeLeft(now = Date.now()) {
 // Los errores de la primera generacion se lanzan; los posteriores llegan a onError.
 export async function initQR(ticket, onError) {
   stopQR();
-  const session = { ticketId: ticket.ticketId, key: null, window: null };
+  const session = { ticketId: ticket.ticketId, key: null, window: null, seconds: null };
   active = session;
   if (typeof QRCode === "undefined") {
     throw new Error("No se pudo cargar la librería qrcode.js (revisa la conexión)");
@@ -57,25 +57,37 @@ export async function initQR(ticket, onError) {
   }
   await updateDynamicQR(session);
   if (active !== session) return;
-  timerInterval = setInterval(() => {
+
+  // Se actualiza en cada cuadro de pantalla para que la barra avance sin saltos
+  const tick = () => {
+    if (active !== session) return;
     updateDynamicQR(session).catch((err) => {
+      if (active !== session) return;
       stopQR();
       onError?.(err);
     });
-  }, 1000);
+    frameId = requestAnimationFrame(tick);
+  };
+  frameId = requestAnimationFrame(tick);
 }
 
 export function stopQR() {
   active = null;
-  clearInterval(timerInterval);
-  timerInterval = null;
+  if (frameId !== null) cancelAnimationFrame(frameId);
+  frameId = null;
 }
 
 async function updateDynamicQR(session) {
   const now = Date.now();
-  const { seconds, fraction } = timeLeft(now);
-  document.getElementById("timer-sec").textContent = seconds;
-  document.getElementById("progress-fill").style.width = `${fraction * 100}%`;
+  const { seconds } = timeLeft(now);
+  // El texto del contador solo se reescribe cuando cambia el segundo
+  if (seconds !== session.seconds) {
+    document.getElementById("timer-sec").textContent = seconds;
+    session.seconds = seconds;
+  }
+  // Fraccion exacta de la ventana que queda (de 1 a 0), calculada con milisegundos
+  const remaining = (QR_WINDOW_MS - (now % QR_WINDOW_MS)) / QR_WINDOW_MS;
+  document.getElementById("progress-fill").style.transform = `scaleX(${remaining})`;
 
   const win = currentWindow(now);
   if (session.window === win) return; // misma ventana: el QR no cambia

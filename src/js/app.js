@@ -152,5 +152,13 @@ async function showDetail(ticketId) {
   }
 }
 
-$("btn-login").addEventListener("click", showList);
+// ---------- Sesion (login.js, Modulo 1) ----------
+// El formulario de login y el cierre de sesion los maneja login.js; app.js solo cambia de vista.
+export { showList };
+
+export function showLogin() {
+  stopQR();
+  switchView("view-login");
+}
+
 $("btn-back").addEventListener("click", showList);
